@@ -166,10 +166,6 @@ if userpatch then
 end
 
 local function mergeSharedPluginsIntoDiscovered(discovered)
-    local ok_util, util = pcall(require, "util")
-    if not ok_util or not util then
-        return discovered
-    end
     local shared_root = base_dir .. "/plugins"
     if lfs.attributes(shared_root, "mode") ~= "directory" then
         return discovered
@@ -188,7 +184,7 @@ local function mergeSharedPluginsIntoDiscovered(discovered)
     for entry in lfs.dir(shared_root) do
         local plugin_root = shared_root .. "/" .. entry
         if lfs.attributes(plugin_root, "mode") == "directory" and entry:sub(-9) == ".koplugin" then
-            local _, name = util.splitFilePathName(plugin_root)
+            local name = entry:sub(1, -10)
             if not seen[name] then
                 local mainfile = plugin_root .. "/main.lua"
                 local metafile = plugin_root .. "/_meta.lua"
