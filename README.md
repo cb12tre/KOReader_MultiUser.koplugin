@@ -109,7 +109,9 @@ koreader/
 
 The `default` default profile uses the standard KOReader data directory, so your existing settings, history, and bookmarks are preserved. You can also rename the `default` profile.
 
-> **Note:** Plugins installed in the default KOReader plugins directory are available to all profiles. Additional plugins can be placed in a profile's own `plugins/` folder — they will be loaded on top of the shared ones. Plugin settings are always stored per profile, so each user has their own independent configuration even for shared plugins.
+> **Note:** Plugins installed in the default KOReader plugins directory are available to all profiles. Additional plugins can be placed in a profile's own `plugins/` folder — the profile set is added on top of the shared one, and plugins that exist only there are visible to that profile alone. Plugin settings are always stored per profile, so each user has their own independent configuration even for shared plugins.
+>
+> If the same plugin (same `.koplugin` folder name) is installed in both places, only the profile copy is loaded and the shared copy is skipped, so two installs cannot produce duplicate menu entries or run their handlers twice. Each time a copy is skipped, `1-multiuser.lua` logs which path was kept; set `LOG_DUPLICATE_PLUGINS` to `false` at the top of that file to silence it.
 
 > **Note:** Reading position, bookmarks, and highlights are tracked per file path. If multiple users read the same book file, they will share a single progress record. To keep progress independent for each user, store their copies of the books in separate folders.
 
