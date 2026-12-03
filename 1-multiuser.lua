@@ -5,6 +5,10 @@ File: koreader/patches/1-multiuser.lua
 
 local lfs = require("libs/libkoreader-lfs")
 
+-- Log which copy is kept when the same plugin exists in both the shared
+-- "plugins" directory and the current profile. Set to false to stay silent.
+local LOG_DUPLICATE_PLUGINS = true
+
 local function loadLuaTable(path)
     local f = io.open(path, "r")
     if not f then return nil end
@@ -165,16 +169,48 @@ if userpatch then
     end
 end
 
-local function mergeSharedPluginsIntoDiscovered(discovered)
+local function mergeSharedPluginsIntoDiscovered(entries)
+    local realpath = require("ffi/util").realpath
+    local user_plugins_root = realpath(user_data_dir .. "/plugins")
+    local logger = package.loaded["logger"]
+    local function log_choice(chosen, ignored)
+        if LOG_DUPLICATE_PLUGINS and logger and logger.info then
+            logger.info("MultiUser: duplicate plugin", ignored.name,
+                "- using", chosen.path, "ignoring", ignored.path)
+        end
+    end
+    local function is_user_copy(path)
+        local parent = path and path:match("^(.*)/[^/]+$")
+        return user_plugins_root ~= nil and parent ~= nil
+            and realpath(parent) == user_plugins_root
+    end
+
+    local discovered = {}
+    local seen = {}
+    for _, entry in ipairs(entries) do
+        local index = entry.name and seen[entry.name]
+        if not index then
+            table.insert(discovered, entry)
+            if entry.name then
+                seen[entry.name] = #discovered
+            end
+        elseif user_plugins_root and entry.path then
+            -- KOReader can already have found both copies via extra_plugin_paths.
+            local kept = discovered[index]
+            local entry_is_user = is_user_copy(entry.path)
+            local kept_is_user = is_user_copy(kept.path)
+            if entry_is_user and not kept_is_user then
+                discovered[index] = entry
+                log_choice(entry, kept)
+            elseif kept_is_user and not entry_is_user then
+                log_choice(kept, entry)
+            end
+        end
+    end
+
     local shared_root = base_dir .. "/plugins"
     if lfs.attributes(shared_root, "mode") ~= "directory" then
         return discovered
-    end
-    local seen = {}
-    for _, e in ipairs(discovered) do
-        if e.name then
-            seen[e.name] = true
-        end
     end
     local G = rawget(_G, "G_reader_settings")
     local plugins_disabled = G and G:readSetting("plugins_disabled")
